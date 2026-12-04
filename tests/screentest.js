@@ -1,21 +1,19 @@
 const { chromium } = require('playwright');
-const F = 'file://' + require('path').resolve(__dirname, '..', 'index.html');
+const H = require('./helpers');
+const F = H.F;
 let pass=0, fail=0;
 const ok=(n,c,d='')=>{ c?pass++:fail++; console.log((c?'  ok  ':'  FAIL'), n, c?'':d); };
 const num = t => t.replace(/[^\d]/g,'');
 
 (async()=>{
   const b = await chromium.launch();
-  const c = await b.newContext({viewport:{width:1280,height:800}});
+  const c = await b.newContext({viewport:{width:1440,height:900}});
   const p = await c.newPage();
   const errs=[]; p.on('pageerror',e=>errs.push('MASTER '+e));
-  await p.goto(F); await p.waitForTimeout(1100);
+  await H.open(p); await p.waitForTimeout(1100);
 
   // --- open the timer's second screen ---
-  const [scr] = await Promise.all([
-    c.waitForEvent('page'),
-    p.click('#timerCard .scrbtn')
-  ]);
+  const scr = await H.cardScreen(c, p, '#timerCard');
   scr.on('pageerror',e=>errs.push('SCREEN '+e));
   await scr.waitForLoadState(); await scr.waitForTimeout(1400);
 
@@ -32,7 +30,6 @@ const num = t => t.replace(/[^\d]/g,'');
        const e=document.querySelector('.card.solo-on .t-name'); const r=e.getBoundingClientRect();
        return r.width>0 && e.textContent.trim().length>0;}));
   ok('not stale', await scr.evaluate(()=>!document.body.classList.contains('sc-stale')));
-  ok('SCREEN button lit on master', await p.evaluate(()=>document.querySelector('#timerCard .scrbtn').classList.contains('act')));
 
   // --- run the timer, check the screen follows ---
   await p.evaluate(()=>{ const t=TIMERS[0]; t.el.inM.value=3; t.el.inS.value=0;
@@ -74,20 +71,19 @@ const num = t => t.replace(/[^\d]/g,'');
   ok('preset adjust is mirrored', m2===s2, m2+' vs '+s2);
 
   // --- rename / recolour ---
-  await p.click('#timerCard .editbtn'); await p.waitForSelector('#timerModal.open');
+  await H.edit(p, '#timerCard'); await p.waitForSelector('#timerModal.open');
   await p.fill('#tmName','PLATEAU'); await p.click('.tm-sw[data-c="#00c2ff"]'); await p.click('#tmOk');
   await p.waitForTimeout(700);
   ok('rename is mirrored', (await scr.evaluate(()=>document.querySelector('.card.solo-on .t-name').textContent.trim()))==='PLATEAU');
   ok('colour is mirrored', (await scr.evaluate(()=>document.querySelector('.card.solo-on').style.getPropertyValue('--tcol')))==='#00c2ff');
 
   // --- dial view follows ---
-  await p.click('#timerView'); await p.waitForTimeout(600);
+  await H.view(p, '#timerCard', 'dial'); await p.waitForTimeout(600);
   ok('dial view is mirrored', await scr.evaluate(()=>document.querySelector('.card.solo-on').classList.contains('dialmode')));
-  await p.click('#timerView'); await p.waitForTimeout(500);
+  await H.view(p, '#timerCard', 'num'); await p.waitForTimeout(500);
 
   // --- the screen never speaks ---
-  ok('sound disabled on the screen', await scr.evaluate(()=>{
-       const t=TIMERS.find(x=>x.card.classList.contains('solo-on')); return t.sound===false;}));
+  ok('sound disabled on the screen', await scr.evaluate(()=> soundOn()===false));
 
   // --- the screen dims when the control window stops talking ---
   // an orphan screen (its own tab, no control window) must dim, then recover
@@ -118,14 +114,12 @@ const num = t => t.replace(/[^\d]/g,'');
 
   // --- toggling the button closes the screen ---
   const closed = new Promise(r=>scr.once('close',r));
-  await p.click('#timerCard .scrbtn');
+  await H.toggleCardScreen(p, '#timerCard');
   await Promise.race([closed, new Promise(r=>setTimeout(r,2500))]);
-  ok('button closes the second screen', scr.isClosed());
-  await p.waitForTimeout(400);
-  ok('button no longer lit', await p.evaluate(()=>!document.querySelector('#timerCard .scrbtn').classList.contains('act')));
+  ok('toggling again closes the second screen', scr.isClosed());
 
   // --- closing the control window takes its screens with it ---
-  const [scrB] = await Promise.all([ c.waitForEvent('page'), p.click('#clockCard .scrbtn') ]);
+  const scrB = await H.cardScreen(c, p, '#clockCard');
   await scrB.waitForLoadState(); await scrB.waitForTimeout(900);
   ok('clock screen opened', await scrB.evaluate(()=>document.querySelector('.card.solo-on').dataset.type)==='clock');
   ok('clock screen is never stale', await scrB.evaluate(()=>!document.body.classList.contains('sc-stale')));

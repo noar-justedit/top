@@ -1,5 +1,6 @@
 const { chromium } = require('playwright');
-const F = 'file://' + require('path').resolve(__dirname, '..', 'index.html');
+const H = require('./helpers');
+const F = H.F;
 let pass=0, fail=0;
 const ok=(n,c,d='')=>{ c?pass++:fail++; console.log((c?'  ok  ':'  FAIL'), n, c?'':d); };
 
@@ -10,7 +11,7 @@ const ok=(n,c,d='')=>{ c?pass++:fail++; console.log((c?'  ok  ':'  FAIL'), n, c?
   {
     const c = await b.newContext({viewport:{width:1440,height:900}});
     const p = await c.newPage(); const errs=[]; p.on('pageerror',e=>errs.push(''+e));
-    await p.goto(F); await p.waitForTimeout(1000);
+    await H.open(p); await p.waitForTimeout(1000);
     const blur = async()=>{ await p.evaluate(()=>document.activeElement&&document.activeElement.blur()); };
     ok('boot without JS error', errs.length===0, errs.join('|'));
     ok('4 default cards', await p.$$eval('.grid > .card', n=>n.length)===4);
@@ -35,18 +36,18 @@ const ok=(n,c,d='')=>{ c?pass++:fail++; console.log((c?'  ok  ':'  FAIL'), n, c?
       await p.keyboard.press('Escape'); await p.waitForTimeout(300);
     }
     ok('back to 4 cards', await p.$$eval('.grid > .card', n=>n.filter(x=>getComputedStyle(x).display!=='none').length)===4);
-    ok('AWAKE button present', await p.$('#wakeBtn')!==null);
-    ok('SCREEN button on every card', await p.$$eval('.grid > .card', ns=>ns.every(n=>!!n.querySelector('.scrbtn'))));
-    await p.fill('#gsCols','3'); await p.press('#gsCols','Enter'); await p.waitForTimeout(400);
-    ok('grid 3 cols', (await p.evaluate(()=>getComputedStyle(document.querySelector('.grid')).gridTemplateColumns)).split(' ').length===3);
-    await p.click('#newCardBtn'); await p.waitForSelector('#cardPicker.open .cp-opt');
-    await p.click('#cardPicker .cp-opt[data-type="timer"]'); await p.click('#cpOk');
+    ok('no Stay awake button (always on)', await p.$('#wakeBtn')===null);
+    ok('info button in the footer', await p.$('.appfoot #shortcutsBtn')!==null);
+    ok('projector toggle on every card', await p.$$eval('.grid > .card', ns=>ns.every(n=>!!n.querySelector('.projbtn'))));
+    await H.setGrid(p, 3, 2); await p.waitForTimeout(400);
+    ok('custom grid 3 cols', (await p.evaluate(()=>getComputedStyle(document.querySelector('.grid')).gridTemplateColumns)).split(' ').length===3);
+    await H.addCards(p, ['timer']);
     await p.waitForSelector('#timerModal.open');
     await p.fill('#tmName','Keynote'); await p.fill('#tmM','22'); await p.click('#tmOk'); await p.waitForTimeout(600);
     ok('card added', await p.$$eval('.grid > .card', n=>n.length)>=5);
-    ok('new card has a SCREEN button', await p.evaluate(()=>{
+    ok('new card has a projector toggle', await p.evaluate(()=>{
         const c=[...document.querySelectorAll('.grid > .card')].find(x=>{const n=x.querySelector('.t-name');return n&&n.textContent.trim()==='Keynote';});
-        return !!(c && c.querySelector('.scrbtn'));}));
+        return !!(c && c.querySelector('.projbtn.on'));}));
     ok('no JS error overall', errs.length===0, errs.join('|'));
     await c.close();
   }
@@ -54,7 +55,7 @@ const ok=(n,c,d='')=>{ c?pass++:fail++; console.log((c?'  ok  ':'  FAIL'), n, c?
   // ---- clock never clipped when maximized ----
   for (const [w,h] of [[1920,1080],[1440,900],[1280,800],[1080,810],[810,1080],[1024,768],[768,1024],[390,844],[844,390]]) {
     const c = await b.newContext({viewport:{width:w,height:h}}); const p = await c.newPage();
-    await p.goto(F); await p.waitForTimeout(800); await p.keyboard.press('F1'); await p.waitForTimeout(600);
+    await H.open(p); await p.waitForTimeout(800); await p.keyboard.press('F1'); await p.waitForTimeout(600);
     const r = await p.evaluate(()=>{const d=document.querySelector('#clockCard .dial-wrap').getBoundingClientRect();
       return {fits:d.bottom<=innerHeight+1&&d.right<=innerWidth+1&&d.top>=-1&&d.left>=-1,
               scroll:document.documentElement.scrollHeight<=innerHeight+1, size:Math.round(d.width)};});
@@ -66,14 +67,14 @@ const ok=(n,c,d='')=>{ c?pass++:fail++; console.log((c?'  ok  ':'  FAIL'), n, c?
   for (const [w,h] of [[1920,1080],[1440,900],[810,1080]]) {
     const c = await b.newContext({viewport:{width:w,height:h}}); const p = await c.newPage();
     const errs=[]; p.on('pageerror',e=>errs.push(''+e));
-    await p.goto(F); await p.waitForTimeout(800);
+    await H.open(p); await p.waitForTimeout(800);
     await p.keyboard.press('F4'); await p.waitForTimeout(700);
     let r = await p.evaluate(()=>{const d=document.querySelector('#mediaCard .dial-sm').getBoundingClientRect();
       return {size:Math.round(d.width), fits:d.bottom<=innerHeight+1, scroll:document.documentElement.scrollHeight<=innerHeight+1,
               use:d.width/Math.min(innerWidth,innerHeight)};});
     ok(`media dial maximized ${w}x${h} (${r.size}px)`, r.fits&&r.scroll&&r.use>0.4, JSON.stringify(r));
     await p.keyboard.press('Escape'); await p.waitForTimeout(250);
-    await p.click('#timerView'); await p.waitForTimeout(250);
+    await H.view(p, '#timerCard', 'dial'); await p.waitForTimeout(250);
     await p.evaluate(()=>document.activeElement&&document.activeElement.blur());
     await p.keyboard.press('F2'); await p.waitForTimeout(800);
     r = await p.evaluate(()=>{const d=document.querySelector('#timerCard .dial-sm').getBoundingClientRect();
@@ -87,7 +88,7 @@ const ok=(n,c,d='')=>{ c?pass++:fail++; console.log((c?'  ok  ':'  FAIL'), n, c?
   // ---- OBS media scene name stays inside the ring ----
   for (const [w,h] of [[1440,900],[810,1080],[390,844]]) {
     const c = await b.newContext({viewport:{width:w,height:h}}); const p = await c.newPage();
-    await p.goto(F); await p.waitForTimeout(800);
+    await H.open(p); await p.waitForTimeout(800);
     await p.evaluate(()=>{document.getElementById('mSbScene').textContent='PLATEAU PRINCIPAL — CAMERA 3 LONGUE FOCALE';
       window.dispatchEvent(new Event('resize'));});
     await p.waitForTimeout(300);
@@ -105,8 +106,8 @@ const ok=(n,c,d='')=>{ c?pass++:fail++; console.log((c?'  ok  ':'  FAIL'), n, c?
   {
     const c = await b.newContext({viewport:{width:1440,height:900}});
     const p = await c.newPage(); const errs=[]; p.on('pageerror',e=>errs.push(''+e));
-    p.on('dialog', d=>d.accept());
-    await p.goto(F); await p.waitForTimeout(1000);
+    await H.open(p); await p.waitForTimeout(1000);
+    await H.setGrid(p, 2, 2); await p.waitForTimeout(300);
     /* every cell of the grid covered exactly once, read from the cards' own placement */
     const cover = () => p.evaluate(()=>{
       const sh = window._topGridShapeNums(), cells = {};
@@ -127,7 +128,7 @@ const ok=(n,c,d='')=>{ c?pass++:fail++; console.log((c?'  ok  ':'  FAIL'), n, c?
       return {x:r.x,y:r.y,w:r.width,h:r.height}; }, sel);
 
     ok('default 2 × 2: every cell covered', await cover()==='ok');
-    await p.click('#mediaCard .closebtn'); await p.waitForTimeout(500);
+    await H.closeCard(p, '#mediaCard'); await p.waitForTimeout(500);
     ok('3 cards in 2 × 2: no empty cell', await cover()==='ok');
     ok('  the card above the empty cell takes it', (await span('#timerCard'))==='2 / span 1 | 1 / span 2', await span('#timerCard'));
     const tb = await box('#timerCard'), cb = await box('#clockCard'), sb = await box('#chronoCard');
@@ -163,7 +164,7 @@ const ok=(n,c,d='')=>{ c?pass++:fail++; console.log((c?'  ok  ':'  FAIL'), n, c?
 
     await p.reload(); await p.waitForTimeout(1000);
     ok('layout survives a reload', (await span('#timerCard'))==='1 / span 1 | 1 / span 2' && await cover()==='ok');
-    ok('  grid shape survives a reload', await p.inputValue('#gsCols')==='2' && await p.inputValue('#gsRows')==='2');
+    ok('  grid shape survives a reload', await p.evaluate(()=>window._topGridMode()+' '+window._topGridShape())==='custom 2 × 2');
 
     // a layout wider than the GRID field allows is not offered; every offered one is complete
     const allGood = await p.evaluate(()=>{
@@ -186,20 +187,18 @@ const ok=(n,c,d='')=>{ c?pass++:fail++; console.log((c?'  ok  ':'  FAIL'), n, c?
     await p.keyboard.press('Escape'); await p.waitForTimeout(300);
 
     // a fourth card: back to the plain grid; closing it brings the layout back
-    await p.click('#newCardBtn'); await p.waitForSelector('#cardPicker.open .cp-opt');
-    await p.click('#cardPicker .cp-opt[data-type="media"]'); await p.click('#cpOk'); await p.waitForTimeout(500);
+    await H.addCards(p, ['media']); await p.waitForTimeout(500);
     ok('4 cards in 2 × 2: plain grid', await cover()==='ok' &&
        (await p.$$eval('.grid > .card', ns=>ns.every(n=>/span 1$/.test(n.style.gridColumn)&&/span 1$/.test(n.style.gridRow)))));
-    await p.click('#mediaCard .closebtn'); await p.waitForTimeout(500);
+    await H.closeCard(p, '#mediaCard'); await p.waitForTimeout(500);
     ok('  closing it brings the layout back', (await span('#timerCard'))==='1 / span 1 | 1 / span 2');
 
-    // typing a shape returns to the plain grid, filled
-    await p.fill('#gsCols','3'); await p.press('#gsCols','Enter'); await p.waitForTimeout(400);
-    ok('typed 3 × 2 with 3 cards: each card runs both rows', await cover()==='ok' &&
+    // a custom shape set with + / − is a plain grid, filled
+    await H.setGrid(p, 3, 2); await p.waitForTimeout(400);
+    ok('custom 3 × 2 with 3 cards: each card runs both rows', await cover()==='ok' &&
        (await p.$$eval('.grid > .card', ns=>ns.every(n=>/span 2$/.test(n.style.gridRow)))));
-    await p.fill('#gsRows','1'); await p.press('#gsRows','Enter'); await p.waitForTimeout(300);
-    await p.fill('#gsCols','4'); await p.press('#gsCols','Enter'); await p.waitForTimeout(400);
-    ok('typed 4 × 1 with 3 cards: the last card widens', await cover()==='ok' &&
+    await H.setGrid(p, 4, 1); await p.waitForTimeout(400);
+    ok('custom 4 × 1 with 3 cards: the last card widens', await cover()==='ok' &&
        /span 2$/.test((await p.$$eval('.grid > .card', ns=>ns[2].style.gridColumn))));
     ok('no JS error in layouts', errs.length===0, errs.join('|'));
     await c.close();
@@ -211,7 +210,9 @@ const ok=(n,c,d='')=>{ c?pass++:fail++; console.log((c?'  ok  ':'  FAIL'), n, c?
     await c.addInitScript(()=>{ Object.defineProperty(window,'localStorage',{get(){throw new Error('blocked');}}); });
     const p = await c.newPage(); const errs=[]; p.on('pageerror',e=>errs.push(''+e));
     await p.goto(F); await p.waitForTimeout(900);
-    ok('survives blocked storage', errs.length===0 && await p.$$eval('.grid > .card',n=>n.length)===4, errs.join('|'));
+    ok('survives blocked storage (starts empty, NEW CARD open)', errs.length===0 &&
+       await p.$$eval('.grid > .card',n=>n.length)===0 &&
+       await p.evaluate(()=>document.getElementById('cardPicker').classList.contains('open')), errs.join('|'));
     await c.close();
   }
 

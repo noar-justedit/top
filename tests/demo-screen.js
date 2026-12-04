@@ -1,14 +1,13 @@
 const { chromium } = require('playwright');
-const F = 'file://' + require('path').resolve(__dirname, '..', 'index.html');
+const H = require('./helpers');
 (async()=>{
   const b=await chromium.launch();
   const c=await b.newContext({viewport:{width:1920,height:1080}, deviceScaleFactor:1});
-  const p=await c.newPage(); p.on('dialog',d=>d.accept());
-  await p.goto(F); await p.evaluate(()=>localStorage.clear()); await p.reload(); await p.waitForTimeout(1100);
-  await p.fill('#gsCols','3'); await p.dispatchEvent('#gsCols','change'); await p.waitForTimeout(300);
+  const p=await c.newPage();
+  await H.open(p); await p.waitForTimeout(1100);
+  await H.setGrid(p, 3, 2); await p.waitForTimeout(300);
   for(const [t,n,col,m] of [['timer','Keynote','#00c2ff','22'],['chrono','Chrono régie','#ffb000',null]]){
-    await p.click('#newCardBtn'); await p.waitForTimeout(220);
-    await p.click(`.cp-opt[data-type="${t}"]`); await p.click('#cpOk'); await p.waitForTimeout(240);
+    await H.addCards(p, [t]); await p.waitForSelector('#timerModal.open');
     await p.fill('#tmName',n); await p.click(`.tm-sw[data-c="${col}"]`);
     if(m) await p.fill('#tmM',m);
     await p.click('#tmOk'); await p.waitForTimeout(300);

@@ -1,5 +1,6 @@
 const { chromium } = require('playwright');
-const F = 'file://' + require('path').resolve(__dirname, '..', 'index.html');
+const H = require('./helpers');
+const F = H.F;
 let pass=0, fail=0;
 const ok=(n,c,d='')=>{ c?pass++:fail++; console.log((c?'  ok  ':'  FAIL'), n, c?'':d); };
 const keys = pg => pg.evaluate(()=>[...document.querySelectorAll('.grid > .card')]
@@ -9,7 +10,7 @@ const keys = pg => pg.evaluate(()=>[...document.querySelectorAll('.grid > .card'
   const b = await chromium.launch();
   const c = await b.newContext({viewport:{width:1920,height:1080}});
   const p = await c.newPage(); const errs=[]; p.on('pageerror',e=>errs.push('MASTER '+e));
-  await p.goto(F); await p.waitForTimeout(1100);
+  await H.open(p); await p.waitForTimeout(1100);
 
   const [s] = await Promise.all([ c.waitForEvent('page'), p.click('#screenBtn') ]);
   s.on('pageerror',e=>errs.push('SCREEN '+e));
@@ -63,7 +64,7 @@ const keys = pg => pg.evaluate(()=>[...document.querySelectorAll('.grid > .card'
   await p.waitForTimeout(800);
 
   // ---- rename / recolour / dial view ----
-  await p.click('#timerCard .editbtn'); await p.waitForSelector('#timerModal.open');
+  await H.edit(p, '#timerCard'); await p.waitForSelector('#timerModal.open');
   await p.fill('#tmName','PLATEAU'); await p.click('.tm-sw[data-c="#00c2ff"]'); await p.click('#tmOk');
   await p.waitForTimeout(800);
   ok('rename mirrored', (await s.evaluate(()=>document.querySelector('#timerCard .t-name').textContent.trim()))==='PLATEAU');
@@ -84,15 +85,15 @@ const keys = pg => pg.evaluate(()=>[...document.querySelectorAll('.grid > .card'
     ok('  no card shows both views — '+lbl, both.length===0, both.join(','));
   };
   await sameViews('digital');
-  await p.click('#timerView'); await p.click('#chronoView'); await p.waitForTimeout(900);
+  await H.view(p,'#timerCard','dial'); await H.view(p,'#chronoCard','dial'); await p.waitForTimeout(900);
   ok('dial view mirrored', await s.evaluate(()=>document.querySelector('#timerCard').classList.contains('dialmode')));
   await sameViews('both on dial');
-  await p.click('#timerView'); await p.waitForTimeout(800);
+  await H.view(p,'#timerCard','num'); await p.waitForTimeout(800);
   await sameViews('mixed: timer digital, stopwatch dial');
-  await p.click('#chronoView'); await p.waitForTimeout(700);
+  await H.view(p,'#chronoCard','num'); await p.waitForTimeout(700);
 
   // ---- the grid shape follows ----
-  await p.fill('#gsCols','3'); await p.press('#gsCols','Enter'); await p.waitForTimeout(900);
+  await H.setGrid(p, 3, 2); await p.waitForTimeout(900);
   const mcols = await p.evaluate(()=>getComputedStyle(document.querySelector('.grid')).gridTemplateColumns.split(' ').length);
   const scols = await s.evaluate(()=>getComputedStyle(document.querySelector('.grid')).gridTemplateColumns.split(' ').length);
   ok('grid shape mirrored', mcols===3 && scols===3, mcols+' vs '+scols);
@@ -115,8 +116,7 @@ const keys = pg => pg.evaluate(()=>[...document.querySelectorAll('.grid > .card'
   ok('  same number of columns', await tracks(p)===await tracks(s));
 
   // ---- adding a card appears on the screen ----
-  await p.click('#newCardBtn'); await p.waitForSelector('#cardPicker.open .cp-opt');
-  await p.click('.cp-opt[data-type="timer"]'); await p.click('#cpOk');
+  await H.addCards(p, ['timer']);
   await p.waitForSelector('#timerModal.open');
   await p.fill('#tmName','KEYNOTE'); await p.fill('#tmM','22');
   await p.click('.tm-sw[data-c="#ffb000"]'); await p.click('#tmOk');
@@ -134,8 +134,7 @@ const keys = pg => pg.evaluate(()=>[...document.querySelectorAll('.grid > .card'
   ok('the new card counts down on the screen', km===ks, km+' vs '+ks);
 
   // ---- closing a card removes it from the screen ----
-  p.on('dialog', d=>d.accept());
-  await p.click('.card[data-cid="'+kcid+'"] .closebtn'); await p.waitForTimeout(1400);
+  await H.closeCard(p, '.card[data-cid="'+kcid+'"]'); await p.waitForTimeout(1400);
   ok('closed card disappears from the screen', JSON.stringify(await keys(s))===JSON.stringify(await keys(p)),
      JSON.stringify(await keys(s))+' vs '+JSON.stringify(await keys(p)));
 

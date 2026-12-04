@@ -1,5 +1,53 @@
 # Changelog
 
+## v2.10.0 · 2026-12
+
+### New: a cleaner start
+
+- **A first launch opens on an empty grid** with the NEW CARD window already open: you pick what you need. A returning user keeps the cards they had
+- **NEW CARD adds several cards at once.** Each kind has a switch; the button says how many cards it will add. A single timer or stopwatch still asks for its name and colour first
+- **Closing a card asks in TOP!'s own window**, in TOP!'s colours, instead of the browser's dialog
+
+### New: the grid, AUTO or CUSTOM
+
+- **AUTO** (default) picks the shape for the screen and the number of cards, and changes it as cards come and go
+- **CUSTOM** opens a small board showing the shape, with `+` / `−` for columns and rows. A snap layout dropped from the top of the window also switches to CUSTOM
+- The splitters between cards resize them again, in both modes
+
+### Changed: the top bar
+
+- The tagline is gone. **The date and time are always shown** next to the TOP! name
+- **One SOUND switch** for every voice cue and alarm. The volume bar shows only while the sound is on, and nothing else in the bar moves when it appears or hides
+- **The screen stays awake all the time**: the STAY AWAKE button is gone
+- The just edit logo is smaller
+
+### Changed: the cards
+
+- **Click a card's name to edit it** (name, colour, duration). The EDIT button is gone
+- **VIEW: DIAL / NUM** on every card, including the computer clock and the OBS Media Countdown, and remembered for each card
+- **In NUM, the figures fill the width of the card**, the clock included. On a timer they take all the room the controls leave, and they only grow as the card grows taller: no more jumps while resizing
+- **A screen projector switch on each card** chooses whether that card appears on the screen projector. The maximize and per-card screen buttons are gone (F1 to F4 still maximize a card)
+- The per-card sound switches are gone (see SOUND above)
+- **The OBS button moves to the bottom right corner** of the card, with larger, readable links
+- **The card glows only while it plays**: a running timer or stopwatch, or a media playing in OBS
+- **START, PAUSE, RESET and NEW CARD** take the look of the other just edit apps: tinted, with a slow breathing glow. They are the same size on every card and no longer stretch across it
+- On a timer, the `+` presets sit above the `+` / `−` steppers and the `−` presets below them
+- **Figures in IBM Plex Mono**, embedded in the file, so they look the same on every machine, offline included
+
+### New: the footer
+
+- The version number, bottom left
+- **(i)**, bottom right: TOP!'s name and version, the just edit website, the source code, and the keyboard shortcuts
+- **Download**: saves this page as `TOP_vX.Y.Z.html`, to run TOP! offline. Shown on the online version only
+- **Update notice**: when a newer version is published, a line in the footer says so, with Reload on the online version and Download elsewhere. ✕ hides it until the next version. TOP! asks GitHub once, at start; offline, nothing happens
+
+### Fixed
+
+- A large figure could cover the card name and its buttons, so a click on the name did nothing
+- A single-card OBS source page opened in the same browser no longer rewrites the saved layout of the control window
+
+---
+
 ## v2.9.0 — 2026-10
 
 ### New — Snap layouts, as in Windows

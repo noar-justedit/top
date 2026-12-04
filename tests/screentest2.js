@@ -1,5 +1,6 @@
 const { chromium } = require('playwright');
-const F = 'file://' + require('path').resolve(__dirname, '..', 'index.html');
+const H = require('./helpers');
+const F = H.F;
 let pass=0, fail=0;
 const ok=(n,c,d='')=>{ c?pass++:fail++; console.log((c?'  ok  ':'  FAIL'), n, c?'':d); };
 
@@ -8,10 +9,10 @@ const ok=(n,c,d='')=>{ c?pass++:fail++; console.log((c?'  ok  ':'  FAIL'), n, c?
   const c = await b.newContext({viewport:{width:1440,height:900}});
   const p = await c.newPage();
   const errs=[]; p.on('pageerror',e=>errs.push('MASTER '+e));
-  await p.goto(F); await p.waitForTimeout(1100);
+  await H.open(p); await p.waitForTimeout(1100);
 
   // ---- stopwatch ----
-  const [sw] = await Promise.all([ c.waitForEvent('page'), p.click('#chronoCard .scrbtn') ]);
+  const sw = await H.cardScreen(c, p, '#chronoCard');
   sw.on('pageerror',e=>errs.push('SW '+e));
   await sw.waitForLoadState(); await sw.waitForTimeout(1200);
   ok('stopwatch screen opened', await sw.evaluate(()=>document.querySelector('.card.solo-on').dataset.type)==='chrono');
@@ -39,7 +40,7 @@ const ok=(n,c,d='')=>{ c?pass++:fail++; console.log((c?'  ok  ':'  FAIL'), n, c?
   await sw.close();
 
   // ---- OBS media (display copy) ----
-  const [md] = await Promise.all([ c.waitForEvent('page'), p.click('#mediaCard .scrbtn') ]);
+  const md = await H.cardScreen(c, p, '#mediaCard');
   md.on('pageerror',e=>errs.push('MEDIA '+e));
   await md.waitForLoadState(); await md.waitForTimeout(1400);
   ok('media screen opened', await md.evaluate(()=>document.querySelector('.card.solo-on').dataset.type)==='media');
@@ -65,13 +66,10 @@ const ok=(n,c,d='')=>{ c?pass++:fail++; console.log((c?'  ok  ':'  FAIL'), n, c?
   ok('media digits mirrored', got.dg==='00:01:23', JSON.stringify(got));
   ok('media scene mirrored', got.sb==='PLATEAU PRINCIPAL');
   ok('media ring mirrored', got.off==='210');
-  await md.screenshot({path:'/tmp/scr-media.png'});
   await md.close();
 
   // ---- an extra timer, created at runtime, gets a working screen ----
-  await p.fill('#gsCols','3'); await p.press('#gsCols','Enter'); await p.waitForTimeout(400);
-  await p.click('#newCardBtn'); await p.waitForSelector('#cardPicker.open .cp-opt');
-  await p.click('.cp-opt[data-type="timer"]'); await p.click('#cpOk');
+  await H.addCards(p, ['timer']);
   await p.waitForSelector('#timerModal.open');
   await p.fill('#tmName','KEYNOTE'); await p.fill('#tmM','22');
   await p.click('.tm-sw[data-c="#00c2ff"]'); await p.click('#tmOk');
@@ -81,8 +79,7 @@ const ok=(n,c,d='')=>{ c?pass++:fail++; console.log((c?'  ok  ':'  FAIL'), n, c?
       const n=x.querySelector('.t-name'); return n && n.textContent.trim()==='KEYNOTE';});
     return c ? c.dataset.cid : null;});
   ok('extra timer created', !!newCard);
-  const [ex] = await Promise.all([ c.waitForEvent('page'),
-    p.click('.card[data-cid="'+newCard+'"] .scrbtn') ]);
+  const ex = await H.cardScreen(c, p, '.card[data-cid="'+newCard+'"]');
   ex.on('pageerror',e=>errs.push('EXTRA '+e));
   await ex.waitForLoadState(); await ex.waitForTimeout(1300);
   ok('extra-timer screen shows the right card',
@@ -92,10 +89,9 @@ const ok=(n,c,d='')=>{ c?pass++:fail++; console.log((c?'  ok  ':'  FAIL'), n, c?
   const em = await p.evaluate(c=>document.querySelector('.card[data-cid="'+c+'"] .readout.tmr').textContent.trim(), newCard);
   const es = await ex.evaluate(()=>document.querySelector('.card.solo-on .readout.tmr').textContent.trim());
   ok('extra-timer screen counts down', em===es, em+' vs '+es);
-  await ex.screenshot({path:'/tmp/scr-timer.png'});
 
   // two screens at once
-  const [ex2] = await Promise.all([ c.waitForEvent('page'), p.click('#timerCard .scrbtn') ]);
+  const ex2 = await H.cardScreen(c, p, '#timerCard');
   await ex2.waitForLoadState(); await ex2.waitForTimeout(1200);
   ok('two screens at once, each on its own card',
      (await ex2.evaluate(()=>document.querySelector('.card.solo-on .t-name').textContent.trim()))!=='KEYNOTE' &&
