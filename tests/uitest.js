@@ -42,6 +42,15 @@ const box = (p, sel) => p.evaluate(s=>{ const e=document.querySelector(s); if(!e
        await p.evaluate(()=>!document.getElementById('cardPicker').classList.contains('open')));
     await c.close(); }
 
+  // ---- a CUSTOM shape smaller than the sample cards of the page is kept ----
+  { const [c4,p4] = await page();
+    await H.open(p4, F, [{type:'clock'},{type:'timer'},{type:'chrono'}]); await p4.waitForTimeout(800);
+    await H.setGrid(p4, 3, 1); await p4.waitForTimeout(300);
+    await p4.reload(); await p4.waitForTimeout(900);
+    const sh = await p4.evaluate(()=>window._topGridMode()+' '+window._topGridShape());
+    ok('a custom 3 × 1 with 3 cards survives a reload', sh==='custom 3 × 1', sh);
+    await c4.close(); }
+
   const [c,p] = await page();
   await H.open(p); await p.waitForTimeout(1000);
 
@@ -104,9 +113,27 @@ const box = (p, sel) => p.evaluate(s=>{ const e=document.querySelector(s); if(!e
   ok('no glow while stopped', !(await playing('#timerCard')) && !(await playing('#chronoCard')) && !(await playing('#mediaCard')));
   await p.click('#timerCard .btns .btn.go'); await p.click('#chronoCard .btns .btn.go'); await p.waitForTimeout(400);
   ok('  timer and stopwatch glow while running', await playing('#timerCard') && await playing('#chronoCard'));
+  // a breath, not a blink: the glow passes through in-between values
+  const steps = await p.evaluate(()=>{
+    const a=document.querySelector('#timerCard').getAnimations().find(x=>x.animationName==='cardBreath');
+    const d=a.effect.getTiming().duration, out=[];
+    a.pause();
+    for(let i=0;i<=8;i++){ a.currentTime=d*i/16;
+      /* blur radius of the second shadow, the outer glow */
+      const sh=[...getComputedStyle(document.querySelector('#timerCard')).boxShadow
+                 .matchAll(/\)\s+(?:inset\s+)?(-?[\d.]+)px (-?[\d.]+)px (-?[\d.]+)px/g)];
+      out.push(sh[1] ? parseFloat(sh[1][3]) : 0); }
+    a.play(); return out; });
+  ok('  the glow breathes smoothly ('+steps.map(v=>Math.round(v)).join(' ')+')',
+     new Set(steps.map(v=>Math.round(v))).size>=6 && steps.every((v,i)=>!i || v>=steps[i-1]-0.01), steps.join(','));
   await p.click('#timerCard .btns .btn.pause'); await p.click('#chronoCard .btns .btn.pause'); await p.waitForTimeout(300);
   ok('  the glow stops on pause', !(await playing('#timerCard')) && !(await playing('#chronoCard')));
   await p.click('#timerCard .btns .btn.stop'); await p.click('#chronoCard .btns .btn.stop');
+
+  // ---- the timer the keyboard acts on carries a FOCUS badge ----
+  ok('the selected timer shows FOCUS', await p.evaluate(()=>{
+     const b=document.querySelector('#timerCard .t-focus');
+     return !!b && b.textContent.trim().toUpperCase()==='FOCUS' && b.getBoundingClientRect().width>0; }));
 
   // ---- START / RESET the same on every card ----
   const btnSizes = await p.evaluate(()=>[...document.querySelectorAll('.grid .btns .btn.go')]
@@ -147,6 +174,53 @@ const box = (p, sel) => p.evaluate(s=>{ const e=document.querySelector(s); if(!e
   await p.click('#clockCard .projbtn'); await p.waitForTimeout(1200);
   ok('  switching it back on brings it back', (await s.evaluate(()=>[...document.querySelectorAll('.grid > .card')].map(c=>c.dataset.type))).includes('clock'));
   await s.close();
+
+  // ---- MESSAGE card ----
+  await H.addCards(p, ['message']);
+  await p.waitForSelector('#timerModal.open');
+  ok('a single message asks for its name first', (await p.textContent('#tmTitle')).trim()==='New message');
+  await p.fill('#tmName','STAGE'); await p.click('.tm-sw[data-c="#ffb000"]'); await p.click('#tmOk');
+  await p.waitForTimeout(500);
+  const msel = '.grid > .card[data-type="message"]';
+  ok('  the message card is added, empty', await p.evaluate(s=>{ const c=document.querySelector(s);
+     return !!c && c.querySelector('.c-name').textContent==='STAGE' && c.querySelector('.msg-text').textContent===''; }, msel));
+  ok('  Show is off while the field is empty', await p.evaluate(s=>document.querySelector(s+' .msg-send').disabled, msel));
+  await p.fill(msel+' .msg-input','WRAP UP'); await p.keyboard.press('Enter'); await p.waitForTimeout(300);
+  const mt = await p.evaluate(s=>{ const c=document.querySelector(s), t=c.querySelector('.msg-text'), v=c.querySelector('.msg-view');
+     const r=t.getBoundingClientRect(), vr=v.getBoundingClientRect();
+     return {txt:t.textContent, fs:parseFloat(getComputedStyle(t).fontSize), fits:r.width<=vr.width+1 && r.height<=vr.height+1,
+             fill:Math.max(r.width/vr.width, r.height/vr.height), btn:c.querySelector('.msg-send').textContent,
+             field:c.querySelector('.msg-input').value}; }, msel);
+  ok('  Enter shows the message, as large as the card allows ('+mt.fs+' px)',
+     mt.txt==='WRAP UP' && mt.fits && mt.fill>0.85 && mt.field==='', JSON.stringify(mt));
+  ok('  the button then offers Clear', mt.btn==='Clear');
+  await p.fill(msel+' .msg-input','INTERMISSION'); await p.keyboard.press('Enter'); await p.waitForTimeout(300);
+  ok('  a word is never cut in two', await p.evaluate(s=>{ const t=document.querySelector(s+' .msg-text');
+     return t.offsetHeight < parseFloat(getComputedStyle(t).fontSize)*1.5; }, msel));
+  await p.fill(msel+' .msg-input','WRAP UP'); await p.keyboard.press('Enter'); await p.waitForTimeout(300);
+  await p.click(msel+' .msg-blink .sw-track'); await p.waitForTimeout(200);
+  ok('  BLINK makes it blink', await p.evaluate(s=>{ const t=document.querySelector(s+' .msg-text');
+     return document.querySelector(s).classList.contains('blink') && getComputedStyle(t).animationName==='msgBlink'; }, msel));
+  ok('  no glow on a message', !(await p.evaluate(s=>document.querySelector(s).classList.contains('playing'), msel)));
+  await p.reload(); await p.waitForTimeout(900);
+  ok('  message, blink, name and colour kept after a reload', await p.evaluate(s=>{ const c=document.querySelector(s);
+     return c.querySelector('.msg-text').textContent==='WRAP UP' && c.classList.contains('blink') &&
+            c.querySelector('.c-name').textContent==='STAGE' && c.style.getPropertyValue('--tcol')==='#ffb000'; }, msel));
+  { const [s2] = await Promise.all([ c.waitForEvent('page'), p.click('#screenBtn') ]);
+    s2.on('pageerror',e=>errs.push('SCREEN '+e));
+    await s2.waitForLoadState(); await s2.waitForTimeout(1500);
+    const seen = await s2.evaluate(s=>{ const c=document.querySelector(s); if(!c) return null;
+       const vis=e=>{const r=e.getBoundingClientRect();return r.width>0&&r.height>0;};
+       return {txt:c.querySelector('.msg-text').textContent, blink:c.classList.contains('blink'), field:vis(c.querySelector('.msg-ctrl'))}; }, msel);
+    ok('  the projector shows the message, blinking, without the field',
+       seen && seen.txt==='WRAP UP' && seen.blink && !seen.field, JSON.stringify(seen));
+    await p.fill(msel+' .msg-input','2 MIN'); await p.keyboard.press('Enter'); await p.waitForTimeout(800);
+    ok('  a new message reaches the projector', (await s2.evaluate(s=>document.querySelector(s+' .msg-text').textContent, msel))==='2 MIN');
+    await p.click(msel+' .msg-send'); await p.waitForTimeout(800);
+    ok('  Clear empties both', await p.evaluate(s=>document.querySelector(s+' .msg-text').textContent, msel)==='' &&
+       (await s2.evaluate(s=>document.querySelector(s+' .msg-text').textContent, msel))==='');
+    await s2.close(); }
+  await H.closeCard(p, msel); await p.waitForTimeout(300);
 
   // ---- footer ----
   const ver = await p.evaluate(()=>APP_VERSION);

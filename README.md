@@ -2,7 +2,7 @@
 
 **A single HTML file. No install. No server. No internet required.**
 
-Clock, stopwatch, countdown timer and OBS media countdown for live event production — designed for stage managers, event directors, and broadcast operators.
+Clock, stopwatch, countdown timer, OBS media countdown and speaker messages for live event production — designed for stage managers, event directors, and broadcast operators.
 
 ![TOP!](https://raw.githubusercontent.com/noar-justedit/top/main/screenshot-v2.png)
 
@@ -17,7 +17,8 @@ Clock, stopwatch, countdown timer and OBS media countdown for live event product
 - **Stopwatches** — as many as you need, each with its own name and colour. Start/pause/reset, digital and Gorgy dial view
 - **OBS Media Countdown** — connects to OBS Studio via WebSocket v5 and counts down the media source currently playing (Media Source, VLC playlists, playlist plugins). Auto-detects the on-air source, ignores looping backdrops, source filter with per-scene checkboxes and Audio/Video type switches. Connection settings are remembered and reconnect automatically. Shows "STAND BY" with the current scene name under it — the name alone, sized with the dial and shortened if need be so it never runs under the ring
 - **Sound cues** — voice announcements at 5 min, 2 min, 1 min, 30 s, 20 s, then 10 → 1 s countdown, on both Timer and OBS Media Countdown. One SOUND switch and a volume slider in the top bar
-- **Cards you add and remove** — `+ NEW CARD` adds clocks, timers, stopwatches or the OBS Media Countdown, several at once. The grid finds its own shape (**AUTO**) or takes yours (**CUSTOM**). Drag & drop reordering between any two cards. Everything is remembered between sessions
+- **Messages for the speaker** — type a line (`WRAP UP`, `2 MIN`…), it fills its card on the screen projector, blinking if you want
+- **Cards you add and remove** — `+ NEW CARD` adds clocks, timers, stopwatches, messages or the OBS Media Countdown, several at once. The grid finds its own shape (**AUTO**) or takes yours (**CUSTOM**). Drag & drop reordering between any two cards. Everything is remembered between sessions
 - **DIAL or NUM, card by card** — a Gorgy-style dial, or plain figures that fill the width of the card
 - **Snap layouts** — drag a card to the top of the window and pick a layout, as in Windows: one tall card beside two stacked, two on top of one wide, a quarter–half–quarter split… A card never leaves an empty cell behind: it stretches into it
 - **OBS integration** — per-tool Browser Source URLs with transparent background
@@ -88,11 +89,11 @@ GitHub does not answer within a few seconds, nothing is shown.
 
 ## Cards
 
-**The first time**, TOP! opens on an empty grid with the **`+ NEW CARD`** window open: switch on what you need (clock, timer, stopwatch, OBS Media Countdown) and the button adds them all at once. A single timer or stopwatch first asks for a name and a colour.
+**The first time**, TOP! opens on an empty grid with the **`+ NEW CARD`** window open: switch on what you need (clock, timer, stopwatch, OBS Media Countdown, message) and the button adds them all at once. A single timer, stopwatch or message first asks for a name and a colour.
 
 The card header holds, left to right: the `☰` grip to move it, its name and status, then **VIEW** (DIAL / NUM), the **screen projector** switch and **close**.
 
-- **Click the name** of a timer or a stopwatch to rename it, recolour it and, for a timer, change its duration
+- **Click the name** of a timer, a stopwatch or a message to rename it, recolour it and, for a timer, change its duration
 - **VIEW** switches between the Gorgy-style dial and plain figures (NUM). In NUM, the figures fill the width of the card; on a timer they take the room the controls leave. The choice is kept for each card
 - **Screen projector** chooses whether this card is shown on the screen projector
 - **Close** asks first, in TOP!'s own window
@@ -102,6 +103,28 @@ A card glows in its colour while it plays: a running timer or stopwatch, a media
 
 Anything you close comes back from `+ NEW CARD`. TOP! holds 48 cards at most.
 
+### The five kinds of card
+
+**Computer time.** The reference clock, read on the machine, with the date. As a Gorgy-style dial (the seconds light up the ring) or as plain figures.
+
+![Computer time card](screenshots/card-clock.png)
+
+**Timer.** A countdown, as many as you need, each with its name, colour and duration. Presets add or take minutes while it runs, the `+` / `−` steppers set hours, minutes and seconds. The figures change colour as the end comes near, blink over the last seconds and count up in red past zero. Voice cues announce 5 min, 2 min, 1 min, 30 s, 20 s and the last ten seconds.
+
+![Timer card](screenshots/card-timer.png)
+
+**Stopwatch.** Counts up from zero, to the hundredth. Start, pause, reset; as many as you need.
+
+![Stopwatch card](screenshots/card-stopwatch.png)
+
+**OBS Media Countdown.** Connects to OBS and counts down the media that is playing: time left on the dial, media and scene name, elapsed and remaining time, progress bar. Settings and source filter are in its header.
+
+![OBS Media Countdown card](screenshots/card-obs-media.png)
+
+**Message.** A line for the speaker. Type it and press Enter (or **Show**): it fills the card, on several lines if it needs them, and appears on the screen projector. Empty the field and the button becomes **Clear**. **Blink** makes the message blink until you switch it off. As many message cards as you need, each with its name and colour.
+
+![Message card](screenshots/card-message.png)
+
 ## Second Screen
 
 **Screen projector** in the top bar opens a second window carrying your grid: the same
@@ -109,6 +132,8 @@ cards, in the same places, in the same shape — with everything you press taken
 whose screen projector switch is off is left out, and the others share the room. No card
 buttons, no START / PAUSE / RESET, no `+` `−`, no presets, no sound switches, no OBS settings,
 no drag handles, no splitters. The card name, its colour, and the figure.
+
+![The screen projector](screenshots/screen-projector.png)
 
 Because the controls no longer take any room, the figures take it: each card measures what it
 has left and sizes its display to match. Each card also keeps **the view you chose in the
@@ -159,7 +184,7 @@ New timers are added to the same grid as the other cards, side by side. **Drag a
 
 **The colour identifies the timer** — it outlines the card and marks the pip and the name, and it stays on whether the timer is selected or not. The countdown itself keeps the green → amber → red state code, so how urgent a timer is reads the same way on all of them.
 
-**Keyboard shortcuts follow the selected timer.** Click a card to select it: it lights up with a glow in its own colour and shows an `ARMED` badge, and `Space`, `R` and the arrow keys act on it. `Tab` cycles through the timers. With a single timer, nothing changes — it is selected by default.
+**Keyboard shortcuts follow the selected timer.** Click a card to select it: it shows a `FOCUS` badge, and `Space`, `R` and the arrow keys act on it. `Tab` cycles through the timers. With a single timer, nothing changes — it is selected by default.
 
 **Click the name** of a timer or a stopwatch card to rename and recolour it — and, for a timer, to change its duration. Names, colours, durations and views are remembered between sessions.
 
@@ -283,8 +308,9 @@ The test suites (Playwright + Chromium) live in `tests/`:
 
 ```bash
 npm install        # once
-npm test           # the five suites, ~210 checks
+npm test           # the five suites, ~230 checks
 npm run hero       # regenerates screenshot-v2.png
+npm run shots      # regenerates the pictures in screenshots/
 ```
 
 The version number lives in `index.html` (`APP_VERSION`), `package.json`, `package-lock.json` and `version.json`. `version.json` is what the update notice reads on GitHub: it is published last, once the GitHub Release of that version is out.

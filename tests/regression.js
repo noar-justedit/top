@@ -163,7 +163,7 @@ const ok=(n,c,d='')=>{ c?pass++:fail++; console.log((c?'  ok  ':'  FAIL'), n, c?
     ok('  order saved', JSON.parse(await p.evaluate(()=>localStorage.getItem('topCards')))[0].type==='timer');
 
     await p.reload(); await p.waitForTimeout(1000);
-    ok('layout survives a reload', (await span('#timerCard'))==='1 / span 1 | 1 / span 2' && await cover()==='ok');
+    ok('layout survives a reload', (await span('#timerCard'))==='1 / span 1 | 1 / span 2' && await cover()==='ok', (await span('#timerCard'))+' '+await cover()+' '+await p.evaluate(()=>window._topGridMode()+' '+window._topGridShape()+' '+localStorage.getItem('topGridSize')));
     ok('  grid shape survives a reload', await p.evaluate(()=>window._topGridMode()+' '+window._topGridShape())==='custom 2 × 2');
 
     // a layout wider than the GRID field allows is not offered; every offered one is complete

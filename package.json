@@ -1,6 +1,6 @@
 {
   "name": "top",
-  "version": "2.10.0",
+  "version": "2.11.0",
   "private": true,
   "description": "TOP!, timers and clocks for live events. Single-file HTML app; this package exists only to run the test suites.",
   "scripts": {
@@ -8,6 +8,7 @@
     "test:app": "node tests/regression.js && node tests/uitest.js",
     "test:screen": "node tests/screentest.js && node tests/screentest2.js && node tests/screentest3.js",
     "hero": "node tests/hero.js",
+    "shots": "node tests/screenshots.js",
     "demo": "node tests/demo-screen.js"
   },
   "devDependencies": {
